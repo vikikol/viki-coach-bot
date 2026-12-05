@@ -1,0 +1,5 @@
+{
+  "type": "module",
+  "dependencies": { "hono": "^4", "grammy": "^1" },
+  "devDependencies": { "@types/bun": "1" }
+}
