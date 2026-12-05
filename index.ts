@@ -6,14 +6,31 @@ import { Database } from "bun:sqlite";
 
 const BOT_USERNAME = "viki_coach_bot";
 const CHANNEL_USERNAME = "VIKICOACH1";
-const PDF_PATH = join(import.meta.dir, "gayd.pdf");
+const GUIDE_URL =
+  Bun.env.GUIDE_URL ||
+  "https://github.com/vikikol/viki-coach-bot/releases/download/v1.0.0/gayd_new.pdf";
 const DATA_DIR = Bun.env.DATA_DIR || join(import.meta.dir, "data");
 if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
+const PDF_PATH = join(DATA_DIR, "gayd.pdf");
 const db = new Database(join(DATA_DIR, "bot.sqlite"));
 db.exec("CREATE TABLE IF NOT EXISTS sent (user_id INTEGER PRIMARY KEY, ts INTEGER)");
 
 const bot = new Bot(Bun.env.BOT_TOKEN!);
 bot.catch((err) => console.error("bot error", err));
+
+// Гайд скачивается один раз и хранится на диске сервиса.
+async function ensureGuide() {
+  if (existsSync(PDF_PATH)) return;
+  try {
+    const res = await fetch(GUIDE_URL);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    await Bun.write(PDF_PATH, await res.arrayBuffer());
+    console.log("guide downloaded", PDF_PATH);
+  } catch (e) {
+    console.log("guide download failed", (e as Error).message);
+  }
+}
+await ensureGuide();
 
 const CAPTION =
   "🫦 <b>Гайд «Сокровенные желания»</b>\n\n" +
@@ -99,6 +116,7 @@ bot.on("chat_member", async (ctx) => {
     });
     console.log("guide sent directly to", userId);
   } catch (e) {
+    // Telegram не даёт писать пользователю, пока он не нажал /start: приглашаем в бота.
     console.log("direct dm blocked", userId, (e as Error).message);
     const first = user.first_name || "друг";
     const link = `https://t.me/${BOT_USERNAME}?start=guide`;
